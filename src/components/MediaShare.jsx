@@ -165,6 +165,13 @@ const MediaShare = ({ documentId }) => {
     (files) => uploadFiles(files, 'media_drop_upload', 'drag_drop')
   );
 
+  // Clipboard paste has no element to hang it on - the browser delivers it to
+  // whatever holds focus - so the panel listens on the document instead.
+  useEffect(() => {
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [handlePaste]);
+
   /**
    * Set up real-time listener for media document changes
    * Tracks when media is loaded for engagement analysis
