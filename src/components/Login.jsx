@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { auth, logAnalyticsEvent } from '@/lib/firebase';
-import { signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, sendPasswordResetEmail, getAdditionalUserInfo, signOut } from 'firebase/auth';
+
+// Temporary: new accounts are closed. Set to true to reopen sign-up.
+const SIGNUPS_OPEN = false;
+const SIGNUPS_CLOSED_MESSAGE = 'New sign-ups are closed for now.';
 import { FiMail, FiLock } from 'react-icons/fi';
 import { FcGoogle } from 'react-icons/fc';
 import styles from './Login.module.scss';
@@ -235,6 +239,12 @@ const Login = () => {
       
       // console.log('🔑 Opening Google popup...');
       const result = await signInWithPopup(auth, provider);
+      // Google creates the account on first sign-in, so a brand-new user is removed again while sign-ups are closed.
+      if (!SIGNUPS_OPEN && getAdditionalUserInfo(result)?.isNewUser) {
+        await result.user.delete().catch(() => signOut(auth));
+        setError(SIGNUPS_CLOSED_MESSAGE);
+        return;
+      }
       if (result.user) {
         // console.log('✅ Google login successful:', result.user.email);
         
@@ -251,7 +261,8 @@ const Login = () => {
     } catch (error) {
       // console.log('💥 Google login error:', error);
       // console.error('Google Sign In Error:', error);
-      setError('Failed to sign in with Google: ' + error.message);
+      // Firebase answers this when sign-up is switched off in the console.
+      setError(error.code === 'auth/admin-restricted-operation' ? SIGNUPS_CLOSED_MESSAGE : 'Failed to sign in with Google: ' + error.message);
       
       // Track failed Google login attempts for OAuth troubleshooting
       logAnalyticsEvent('login_failed', {
@@ -343,7 +354,7 @@ const Login = () => {
     logAnalyticsEvent('signup_page_accessed');
   };
 
-  if (isSignUp) {
+  if (isSignUp && SIGNUPS_OPEN) {
     return <SignUp onToggleMode={() => setIsSignUp(false)} />;
   }
 
@@ -458,6 +469,7 @@ const Login = () => {
           {error && <div className={styles.error}>{error}</div>}
           {success && <div className={styles.success}>{success}</div>}
 
+          {SIGNUPS_OPEN && (
           <div className={styles.signupSection}>
             <p>Don't have an account?</p>
             <button 
@@ -467,6 +479,7 @@ const Login = () => {
               Sign Up
             </button>
           </div>
+          )}
         </div>
       </div>
     </>
